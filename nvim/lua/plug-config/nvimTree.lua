@@ -56,6 +56,8 @@ require("nvim-tree").setup({
     },
 })
 map("n", "<C-n>", ":NvimTreeToggle<CR>", "Toggle file explorer.")
+-- alt+n, same as VS Code's explorer toggle (this file only loads outside VS Code)
+map("n", "<M-n>", ":NvimTreeToggle<CR>", "Toggle file explorer.")
 
 -- cursorline
 vim.api.nvim_create_autocmd("BufEnter", {

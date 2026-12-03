@@ -275,6 +275,10 @@ require("lazy").setup({
     -- Auto pairs
     {
         "jiangmiao/auto-pairs",
+        init = function()
+            -- free alt+n for the file explorer (default: jump to next closing pair)
+            vim.g.AutoPairsShortcutJump = ""
+        end,
         cond = not vscode
     },
 

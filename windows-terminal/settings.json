@@ -11,7 +11,20 @@
             "colorScheme": "Gruvbox Dark"
         }
     },
-    "actions": [],
+    "actions": [
+        {
+            "command": { "action": "sendInput", "input": "\u001b[13;2u" },
+            "id": "User.sendInput.8882FD6D"
+        },
+        {
+            "command": { "action": "sendInput", "input": "\u0017" },
+            "id": "User.sendInput.817164EE"
+        },
+        {
+            "command": { "action": "sendInput", "input": "\u001b[13;5u" },
+            "id": "User.sendInput.F8A79DCB"
+        }
+    ],
     "keybindings": [
         {
             "id": "User.sendInput.8882FD6D",
