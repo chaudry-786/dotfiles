@@ -60,6 +60,17 @@ check_apt_updates() {
     fi
 }
 
+# macOS: brew formulae and casks (kitty, VS Code)
+check_brew_updates() {
+    [ "$machine" == "Mac" ] && has brew || return 0
+    brew update --quiet >/dev/null 2>&1 || warn "Could not update Homebrew"
+    local name cur new
+    # "bat (0.24.0) < 0.25.0" for formulae, "kitty (0.38.1) != 0.39.0" for casks
+    while read -r name cur new; do
+        [ -n "$name" ] && add_update "brew: $name" "$cur" "$new" "brew upgrade $name"
+    done < <(brew outdated --greedy-auto-updates --verbose 2>/dev/null | sed -nE 's/^([^ ]+) \(([^)]+)\) (<|!=) (.+)$/\1 \2 \4/p')
+}
+
 check_zsh_updates() {
     check_git_repo "oh-my-zsh" ~/.oh-my-zsh
     check_git_repo "zsh-autosuggestions" "$ZSH_CUSTOM/plugins/zsh-autosuggestions"
@@ -74,7 +85,6 @@ check_zsh_updates() {
 }
 
 check_packages_updates() {
-    [ "$machine" == "Linux" ] || return 0
     load_tool_env
     if has nvm; then
         check_version nvm "$(nvm_run --version)" "$(gh_latest_tag nvm-sh/nvm)" install_nvm
@@ -90,7 +100,7 @@ check_packages_updates() {
                 for (const [k, v] of Object.entries(o)) if (v.current !== v.latest) console.log(k, v.current, v.latest);
             });' || true)
     fi
-    has lazygit && check_version lazygit "$(lazygit --version | sed -nE 's/.*[ ,]version=([^,]+),.*/\1/p')" \
+    [ "$machine" == "Linux" ] && has lazygit && check_version lazygit "$(lazygit --version | sed -nE 's/.*[ ,]version=([^,]+),.*/\1/p')" \
         "$(gh_latest_tag jesseduffield/lazygit)" install_lazygit
     check_git_repo "pyenv" ~/.pyenv
     check_git_repo "pyenv-virtualenv" ~/.pyenv/plugins/pyenv-virtualenv
@@ -112,7 +122,7 @@ check_kitty_updates() {
 }
 
 check_vim_updates() {
-    if [ "$machine" == "Linux" ] && has nvim; then
+    if [ -d ~/nvim_extracted ] && has nvim; then
         local cur latest
         cur=$(nvim --version | head -1 | awk '{print $2}')
         latest=$(curl -fsSL https://api.github.com/repos/neovim/neovim/releases/tags/nightly 2>/dev/null \
@@ -159,6 +169,7 @@ collect_updates() {
     if step_enabled packages || step_enabled zsh || step_enabled tmux || step_enabled languages || step_enabled docker; then
         check_apt_updates
     fi
+    check_brew_updates
     local step
     for step in zsh packages tmux kitty vim font vscode; do
         step_enabled "$step" && "check_${step}_updates"

@@ -97,9 +97,27 @@
             ]
         }
     },
+    "terminal.integrated.profiles.osx": {
+        "tmux-shell": {
+            // VS Code started from the Dock may not have brew in its PATH
+            "path": ["/opt/homebrew/bin/tmux", "tmux"],
+            "args": [
+                "new-session",
+                "-A",
+                "-s",
+                "VS:${workspaceFolderBasename}",
+                "-e",
+                "IN_VSCODE=true"
+            ]
+        }
+    },
     "terminal.integrated.defaultProfile.linux": "tmux-shell",
+    "terminal.integrated.defaultProfile.osx": "tmux-shell",
     // launch debugger and tasks in default profile - issue when launching tasks with tmux
     "terminal.integrated.automationProfile.linux": {
+        "path": "/bin/zsh"
+    },
+    "terminal.integrated.automationProfile.osx": {
         "path": "/bin/zsh"
     },
     // some mappings in terminal don't work.

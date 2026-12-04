@@ -7,9 +7,19 @@
 LINUX_APT_PACKAGES=(curl git bat xclip g++ gawk build-essential unzip ripgrep git-delta fontconfig python3-venv)
 PYENV_BUILD_DEPS=(build-essential libbz2-dev libffi-dev liblzma-dev libncurses-dev libreadline-dev libsqlite3-dev
     libssl-dev libxml2-dev libxmlsec1-dev llvm make tk-dev wget xz-utils zlib1g-dev)
-MAC_BREW_PACKAGES=(curl git bat reattach-to-user-namespace node neovim git-delta ripgrep tmux zsh)
+# node (nvm), python (pyenv) and neovim (nightly) are installed the same way as on Linux
+MAC_BREW_PACKAGES=(curl git wget jq bat ripgrep git-delta lazygit eza tmux ncurses)
+# what pyenv needs to build python on macOS
+MAC_PYENV_BUILD_DEPS=(openssl readline sqlite3 xz zlib tcl-tk@8 pkgconf)
 PYTHON_VERSION=3.11.5
 NERD_FONT_NAME="JetBrainsMonoNL Nerd Font"
+
+brew_missing() {
+    local p
+    for p in "$@"; do
+        brew list "$p" >/dev/null 2>&1 || echo "$p"
+    done
+}
 
 apt_missing() {
     local p
@@ -32,6 +42,7 @@ git_clone_missing() {
 
 #------------------------------------------------
 # base: tools every other step needs, and GNOME settings (Ubuntu desktop)
+# or keyboard settings (macOS)
 #------------------------------------------------
 BASE_APT_PACKAGES=(curl git wget ca-certificates)
 GNOME_APT_PACKAGES=(gnome-browser-connector gnome-tweaks)
@@ -41,12 +52,21 @@ gnome_desktop() {
 }
 
 missing_base() {
+    if [ "$machine" == "Mac" ]; then
+        mac_capslock_ctrl_active || echo "caps lock -> ctrl"
+        mac_window_shortcuts_set || echo "window shortcuts (option+Up/Down)"
+        return 0
+    fi
     apt_missing "${BASE_APT_PACKAGES[@]}"
     gnome_desktop && apt_missing "${GNOME_APT_PACKAGES[@]}"
     return 0
 }
 
 install_base() {
+    if [ "$machine" == "Mac" ]; then
+        relink_base
+        return 0
+    fi
     # shellcheck disable=SC2046
     pkg_install $(apt_missing "${BASE_APT_PACKAGES[@]}")
     # shellcheck disable=SC2046
@@ -55,6 +75,11 @@ install_base() {
 }
 
 relink_base() {
+    if [ "$machine" == "Mac" ]; then
+        mac_capslock_ctrl
+        mac_window_shortcuts
+        return 0
+    fi
     gnome_desktop || return 0
 
     # tip: list all commands:
@@ -71,6 +96,61 @@ relink_base() {
 
     #map caps to ctrl
     gsettings set org.gnome.desktop.input-sources xkb-options "['ctrl:nocaps']"
+}
+
+# caps lock -> left ctrl on every keyboard, like GNOME's ctrl:nocaps.
+# hidutil applies it now; a LaunchAgent applies it again at every login.
+MAC_CAPSLOCK_AGENT="$HOME/Library/LaunchAgents/com.dotfiles.capslock-ctrl.plist"
+MAC_CAPSLOCK_MAPPING='{"UserKeyMapping":[{"HIDKeyboardModifierMappingSrc":0x700000039,"HIDKeyboardModifierMappingDst":0x7000000E0}]}'
+
+mac_capslock_ctrl_active() {
+    [ -f "$MAC_CAPSLOCK_AGENT" ] && hidutil property --get UserKeyMapping 2>/dev/null | grep -q 30064771129
+}
+
+mac_capslock_ctrl() {
+    mkdir -p "$(dirname "$MAC_CAPSLOCK_AGENT")"
+    cat > "$MAC_CAPSLOCK_AGENT" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.dotfiles.capslock-ctrl</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/hidutil</string>
+        <string>property</string>
+        <string>--set</string>
+        <string>$MAC_CAPSLOCK_MAPPING</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+</dict>
+</plist>
+EOF
+    hidutil property --set "$MAC_CAPSLOCK_MAPPING" >/dev/null
+}
+
+# Shortcuts for macOS's own window tiling menu items (every app with a Window menu).
+# ctrl+opt+shift+cmd+Up/Down clashes with nothing; Karabiner sends it for option+Up/Down
+# (Up: fill the screen, Down: back to the previous size, then F19: out of full screen).
+# Apps read these when they start.
+mac_window_shortcuts_set() {
+    defaults read -g NSUserKeyEquivalents 2>/dev/null | grep -q '"Exit Full Screen"' &&
+        [ "$(defaults read com.apple.dock autohide 2>/dev/null)" == 1 ]
+}
+
+mac_window_shortcuts() {
+    defaults write -g NSUserKeyEquivalents -dict-add "Fill" '@~^$↑'
+    defaults write -g NSUserKeyEquivalents -dict-add "Return to Previous Size" '@~^$↓'
+    # Exit Full Screen gets its own key (two items can't share one): Karabiner sends both
+    # for option+Down, the menu item that is active takes its key. \UF716 is F19.
+    defaults write -g NSUserKeyEquivalents -dict-add "Exit Full Screen" '@~^$\UF716'
+    # hide the Dock, so Fill covers the whole screen below the menu bar
+    if [ "$(defaults read com.apple.dock autohide 2>/dev/null)" != 1 ]; then
+        defaults write com.apple.dock autohide -bool true
+        killall Dock 2>/dev/null || true
+    fi
 }
 
 #------------------------------------------------
@@ -125,6 +205,7 @@ install_zsh() {
 }
 
 install_zoxide() {
+    # installs into ~/.local/bin (in PATH through .zshrc)
     curl -sS https://raw.githubusercontent.com/ajeetdsouza/zoxide/main/install.sh | bash
     [ "$machine" == "Linux" ] && sudo ln -sf "$HOME/.local/bin/zoxide" /usr/bin/zoxide
     return 0
@@ -142,32 +223,30 @@ relink_zsh() {
 #------------------------------------------------
 missing_packages() {
     if [ "$machine" == "Mac" ]; then
-        local p
-        for p in "${MAC_BREW_PACKAGES[@]}"; do
-            brew list "$p" >/dev/null 2>&1 || echo "$p"
-        done
-        return 0
+        brew_missing "${MAC_BREW_PACKAGES[@]}" "${MAC_PYENV_BUILD_DEPS[@]}"
+    else
+        apt_missing "${LINUX_APT_PACKAGES[@]}" "${PYENV_BUILD_DEPS[@]}"
     fi
-    apt_missing "${LINUX_APT_PACKAGES[@]}" "${PYENV_BUILD_DEPS[@]}"
     load_tool_env
     [ -s ~/.nvm/nvm.sh ] || echo "nvm"
     has node || echo "node"
     has tree-sitter || echo "tree-sitter-cli"
-    has lazygit || echo "lazygit"
     [ -d ~/.pyenv ] || echo "pyenv"
     { has pyenv && pyenv versions --bare | grep -qx "$PYTHON_VERSION"; } || echo "python $PYTHON_VERSION"
+    # on macOS lazygit and eza (the maintained fork of exa) come from brew
+    [ "$machine" == "Mac" ] && return 0
+    has lazygit || echo "lazygit"
     has exa || echo "exa"
 }
 
 install_packages() {
     if [ "$machine" == "Mac" ]; then
         # shellcheck disable=SC2046
-        pkg_install $(missing_packages)
-        return 0
+        pkg_install $(brew_missing "${MAC_BREW_PACKAGES[@]}" "${MAC_PYENV_BUILD_DEPS[@]}")
+    else
+        # shellcheck disable=SC2046
+        pkg_install $(apt_missing "${LINUX_APT_PACKAGES[@]}" "${PYENV_BUILD_DEPS[@]}")
     fi
-
-    # shellcheck disable=SC2046
-    pkg_install $(apt_missing "${LINUX_APT_PACKAGES[@]}" "${PYENV_BUILD_DEPS[@]}")
 
     # ubuntu names the bat binary batcat
     if has batcat && ! has bat; then
@@ -181,8 +260,8 @@ install_packages() {
     has node || install_node
     has tree-sitter || npm install -g tree-sitter-cli
 
-    # lazy git
-    has lazygit || install_lazygit
+    # lazy git (brew on macOS)
+    [ "$machine" == "Mac" ] || has lazygit || install_lazygit
 
     # pyenv
     [ -d ~/.pyenv ] || install_pyenv
@@ -190,7 +269,7 @@ install_packages() {
     pyenv install --skip-existing -v "$PYTHON_VERSION"
     pyenv global "$PYTHON_VERSION"
 
-    has exa || install_exa
+    [ "$machine" == "Mac" ] || has exa || install_exa
 }
 
 install_nvm() {
@@ -249,6 +328,7 @@ tmux_plugins() {
 
 missing_tmux() {
     has tmux || echo "tmux"
+    ! tmux_terminfo_missing || echo "tmux-256color terminfo"
     local p
     for p in $(tmux_plugins); do
         [ -d ~/.tmux/plugins/"$p" ] || echo "tmux plugin $p"
@@ -257,12 +337,29 @@ missing_tmux() {
 
 install_tmux() {
     has tmux || pkg_install tmux
+    install_tmux_terminfo
     git_clone_missing "https://github.com/tmux-plugins/tpm" "$HOME/.tmux/plugins/tpm"
     relink_tmux
     # tpm needs a running tmux server that has loaded .tmux.conf
     tmux -L dotfiles-install new-session -d -s install 2>/dev/null || true
     TMUX_PLUGIN_MANAGER_PATH="$HOME/.tmux/plugins/" ~/.tmux/plugins/tpm/bin/install_plugins || warn "Could not install tmux plugins (press prefix + I in tmux)"
     tmux -L dotfiles-install kill-server 2>/dev/null || true
+}
+
+# .tmux.conf uses TERM=tmux-256color, which macOS's old ncurses doesn't know
+# (less, htop, ... then complain). Compile it from brew's ncurses into ~/.terminfo.
+tmux_terminfo_missing() {
+    [ "$machine" == "Mac" ] && ! infocmp tmux-256color >/dev/null 2>&1
+}
+
+install_tmux_terminfo() {
+    tmux_terminfo_missing || return 0
+    local tmp ncurses
+    ncurses="$(brew --prefix ncurses)"
+    tmp=$(mktemp -d)
+    "$ncurses/bin/infocmp" -x tmux-256color > "$tmp/tmux-256color.src"
+    /usr/bin/tic -x -o "$HOME/.terminfo" "$tmp/tmux-256color.src"
+    rm -rf "$tmp"
 }
 
 relink_tmux() {
@@ -282,6 +379,11 @@ install_kitty() {
 }
 
 install_kitty_app() {
+    if [ "$machine" == "Mac" ]; then
+        # the cask goes to /Applications and is updated by brew
+        brew install --cask kitty
+        return 0
+    fi
     curl -L https://sw.kovidgoyal.net/kitty/installer.sh | sh /dev/stdin launch=n
     state_set kitty-version "$(curl -fsSL https://sw.kovidgoyal.net/kitty/current-version.txt)"
     [ "$machine" == "Linux" ] || return 0
@@ -294,7 +396,32 @@ install_kitty_app() {
 
 relink_kitty() {
     mkdir -p ~/.config/kitty
-    ln -sf "$DOTFILES/kitty/kitty.conf" ~/.config/kitty/kitty.conf
+    local f
+    for f in kitty.conf linux.conf macos.conf; do
+        ln -sf "$DOTFILES/kitty/$f" ~/.config/kitty/$f
+    done
+}
+
+#------------------------------------------------
+# karabiner (macOS only): Windows-style shortcuts, see karabiner/karabiner.json
+#------------------------------------------------
+missing_karabiner() {
+    [ -d /Applications/Karabiner-Elements.app ] || echo "Karabiner-Elements"
+    [ "$(readlink ~/.config/karabiner)" == "$DOTFILES/karabiner" ] || echo "karabiner config link"
+}
+
+install_karabiner() {
+    [ -d /Applications/Karabiner-Elements.app ] || brew install --cask karabiner-elements
+    relink_karabiner
+}
+
+relink_karabiner() {
+    # link the folder, not the file: Karabiner replaces karabiner.json when it saves
+    if [ -e ~/.config/karabiner ] && [ ! -L ~/.config/karabiner ]; then
+        mv ~/.config/karabiner ~/.config/karabiner.backup.$(date +%s)
+    fi
+    mkdir -p ~/.config
+    ln -sfn "$DOTFILES/karabiner" ~/.config/karabiner
 }
 
 #------------------------------------------------
@@ -324,18 +451,25 @@ install_nvim_plugins() {
 }
 
 install_nvim() {
-    if [ "$machine" == "Mac" ]; then
-        pkg_install neovim
-        return 0
-    fi
     # nightly release neovim
-    local tmp
+    local tmp build
+    if [ "$machine" == "Mac" ]; then
+        build="nvim-macos-$(uname -m)"   # arm64 or x86_64
+    else
+        build=nvim-linux-x86_64
+    fi
     tmp=$(mktemp -d)
-    curl -fL -o "$tmp/nvim.tar.gz" https://github.com/neovim/neovim/releases/download/nightly/nvim-linux-x86_64.tar.gz
+    curl -fL -o "$tmp/nvim.tar.gz" "https://github.com/neovim/neovim/releases/download/nightly/$build.tar.gz"
     rm -rf "$HOME/nvim_extracted"
     mkdir "$HOME/nvim_extracted"
     tar xzf "$tmp/nvim.tar.gz" -C "$HOME/nvim_extracted"
-    sudo ln -sf "$HOME/nvim_extracted/nvim-linux-x86_64/bin/nvim" "/usr/bin/nvim"
+    if [ "$machine" == "Mac" ]; then
+        # no /usr/bin on macOS, ~/.local/bin is in PATH through .zshrc
+        mkdir -p ~/.local/bin
+        ln -sf "$HOME/nvim_extracted/$build/bin/nvim" ~/.local/bin/nvim
+    else
+        sudo ln -sf "$HOME/nvim_extracted/$build/bin/nvim" "/usr/bin/nvim"
+    fi
     rm -rf "$tmp"
 }
 
@@ -370,11 +504,19 @@ relink_link() {
     ln -sf "$DOTFILES/git/.gitconfig" ~/.gitconfig
     ln -sf "$DOTFILES/git/.gitignore" ~/.gitignore
 
+    # your git name and email go in ~/.config/git/config (not in the repo), see next steps
+    mkdir -p ~/.config/git
+
     # rg uses this in non-git repos
     ln -sf "$DOTFILES/git/.gitignore" ~/.ignore
 
     # clang-format
     ln -sf "$DOTFILES/clang/.clang-format" ~/.clang-format
+
+    # Claude Code status line and hooks (~/.claude/settings.json itself stays personal)
+    mkdir -p ~/.claude/hooks
+    ln -sf "$DOTFILES/claude/statusline.sh" ~/.claude/statusline.sh
+    ln -sf "$DOTFILES/claude/hooks/tmux-alert.sh" ~/.claude/hooks/tmux-alert.sh
 }
 
 #------------------------------------------------
@@ -494,22 +636,21 @@ missing_font() {
     if is_wsl; then
         win_font_installed || echo "$NERD_FONT_NAME (Windows)"
     elif [ "$machine" == "Mac" ]; then
-        brew list --cask font-jetbrains-mono-nerd-font >/dev/null 2>&1 || echo "$NERD_FONT_NAME"
+        ls ~/Library/Fonts/JetBrainsMonoNLNerdFont-*.ttf >/dev/null 2>&1 || echo "$NERD_FONT_NAME"
     else
         fc-list 2>/dev/null | grep -qi "$NERD_FONT_NAME" || echo "$NERD_FONT_NAME"
     fi
 }
 
 install_font() {
-    if [ "$machine" == "Mac" ]; then
-        brew install --cask font-jetbrains-mono-nerd-font
-        return 0
-    fi
-
     local tmp
     tmp=$(mktemp -d)
     fetch_nerd_font "$tmp"
-    if is_wsl; then
+    if [ "$machine" == "Mac" ]; then
+        mkdir -p ~/Library/Fonts
+        cp "$tmp"/fonts/*.ttf ~/Library/Fonts/
+        state_set nerd-font-version "$NERD_FONT_TAG"
+    elif is_wsl; then
         win_install_fonts "$tmp/fonts"
         state_set win-nerd-font-version "$NERD_FONT_TAG"
     else

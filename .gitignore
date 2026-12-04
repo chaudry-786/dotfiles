@@ -6,3 +6,6 @@ __pycache__/
 venv/
 .venv/
 .ipynb_checkpoints/
+# written by Karabiner-Elements itself
+karabiner/automatic_backups/
+karabiner/assets/

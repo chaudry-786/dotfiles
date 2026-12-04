@@ -1,10 +1,11 @@
 # dotfiles
 
-Zsh, Neovim, tmux, kitty, VS Code and Windows Terminal setup for **Ubuntu** and **Windows (WSL)**.
+Zsh, Neovim, tmux, kitty, VS Code and Windows Terminal setup for **Ubuntu**, **Windows (WSL)** and **macOS**.
 One script installs everything, and the same script keeps it up to date.
 
 - [Fresh Ubuntu](#fresh-ubuntu)
 - [Fresh Windows (WSL)](#fresh-windows-wsl)
+- [Fresh macOS](#fresh-macos) and [macOS keys](#macos-keys)
 - [What gets installed](#what-gets-installed)
 - [Keeping it up to date](#keeping-it-up-to-date)
 
@@ -66,6 +67,66 @@ Clone into the Linux home (`~/dotfiles`), not into `/mnt/c/...`. The Windows dri
 - close the Ubuntu window and open **Windows Terminal**. It now opens Ubuntu by default with the
   JetBrainsMono Nerd Font and the Gruvbox theme.
 - open projects with `code <folder>` from WSL.
+
+---
+
+## Fresh macOS
+
+Supported: macOS 15 or newer (Apple Silicon or Intel). Takes about 20–30 minutes.
+
+**1. Install the Xcode Command Line Tools** (git, make, clang): `xcode-select --install`
+
+**2. Clone and run in Terminal** (Homebrew installs first and asks for your password):
+```bash
+git clone https://github.com/chaudry-786/dotfiles.git ~/dotfiles
+~/dotfiles/scripts/installation.sh --skip docker
+```
+
+**3. Allow Karabiner-Elements**, which makes the keyboard work like a PC keyboard (see [macOS keys](#macos-keys)):
+System Settings > General > Login Items & Extensions > Driver Extensions: turn on `.Karabiner-VirtualHIDDevice-Manager`,
+then open Karabiner-Elements and allow what it asks for (Input Monitoring).
+
+**4. Keyboard layout:** System Settings > Keyboard > Input Sources: add **British – PC**, remove **British**.
+
+**5. Log out and back in once** (apps load the window shortcuts when they start), then open **kitty**.
+
+On macOS the same tools are installed as on Ubuntu (neovim nightly, nvm, pyenv, fzf, ...), with brew for
+the rest (lazygit, eza instead of exa, kitty, VS Code). Docker is not set up on macOS.
+
+## macOS keys
+
+Keys follow the **position** they have on a PC keyboard. Keys below are named by the label on the Mac keyboard.
+Short version, with the MacBook and Keychron bottom-left keys and how to turn it off: [karabiner/README.md](karabiner/README.md).
+
+| Key | Works as | Shortcuts |
+|---|---|---|
+| caps lock | ctrl | |
+| option | Super (Windows key) | option alone: Spotlight (search apps) · option+tab: switch apps · option+↑: fill the screen · option+↓: back to the previous size · option+ctrl+←/→: switch desktop · option+E: Finder · option+L: lock screen · option+shift+S: screenshot of an area to the clipboard |
+| command (next to space) | Alt | tmux alt+t, alt+hjkl, neovim alt mappings · command+tab: switch apps · command+F4: quit the app |
+| control | Windows/Linux Ctrl | ctrl+A/B/C/F/I/L/N/O/P/R/S/T/V/W/X/Z, ctrl+Y redo · ctrl+backspace/delete by word · ctrl+←/→: switch desktop, like on Ubuntu · Home/End: start/end of line, ctrl+Home/End: start/end of document. **Not in kitty and VS Code**: there ctrl stays Linux ctrl (tmux, neovim, shell) |
+| `` ` ~ `` (next to left shift) | `\ \|` | MacBook keyboard only (fixes the British – PC layout on Apple keyboards) |
+| `§ ±` (top-left) | `` ` ¬ `` | MacBook keyboard only |
+
+- **Full screen:** enter and leave with control+option+F (macOS's ctrl+cmd+F). option+↑/↓ don't work in full screen.
+- **Keychron (or any keyboard with a Mac/Windows switch):** set the switch to **Mac**, the table then applies to it too.
+- Apps load the option+↑/↓ shortcuts when they start: restart an app (or log out) after a fresh install.
+
+### Everything changed on macOS, and how to undo it
+
+| Change | Where | Undo |
+|---|---|---|
+| All key rules above, except caps lock | Karabiner-Elements: `karabiner/karabiner.json`, linked from `~/.config/karabiner` (the whole folder) | Karabiner menu bar icon > Quit, or `brew uninstall --cask karabiner-elements` |
+| External mouse (Logitech G203) scrolls like on Linux; the trackpad keeps natural scrolling | Karabiner: `devices` in `karabiner/karabiner.json` (`mouse_flip_vertical_wheel`). Another mouse: Karabiner > Devices, turn on Modify events and Flip mouse vertical wheel | remove the entry |
+| caps lock → ctrl, also without Karabiner | `~/Library/LaunchAgents/com.dotfiles.capslock-ctrl.plist`, runs `hidutil` at login | delete the file, log out |
+| option+↑/↓ window shortcuts | menu shortcuts for Window > Fill, Return to Previous Size, Exit Full Screen as ctrl+opt+shift+cmd+↑/↓/F19, which Karabiner sends (`defaults read -g NSUserKeyEquivalents`) | `defaults delete -g NSUserKeyEquivalents` |
+| Those keys don't print `1;16A` in kitty when unused | `discard_event` lines in `kitty/macos.conf` | remove the lines |
+| Dock hides automatically | `defaults write com.apple.dock autohide -bool true` | System Settings > Desktop & Dock |
+| British – PC keyboard layout | System Settings > Keyboard > Input Sources (manual, not in the installer) | add **British** back |
+| kitty: title bar, font size 16, option as alt, quit with last window | `kitty/macos.conf` (`kitty/linux.conf` holds Linux-only settings) | edit the file |
+| Claude Code status line and hook scripts | `~/.claude/statusline.sh`, `~/.claude/hooks/tmux-alert.sh` link to `claude/` | delete the links |
+
+The installer applies all of these except the keyboard layout and the Karabiner permissions (step 3 above).
+The installer step names: `base` (caps lock, window shortcuts, Dock), `karabiner`, `kitty`, `link` (Claude scripts).
 
 ---
 
@@ -213,8 +274,7 @@ installation.sh --skip font,vscode      # skip steps (names from the table above
 
 ### Terminal emulator
 
-    On Ubuntu I use kitty (config included), on Windows Windows Terminal (config included) and on MacOS Iterm2.
-        Kitty doesn't render as crispy on external monitor on MacOS
+    On Ubuntu and macOS I use kitty (config included), on Windows Windows Terminal (config included).
 
 ### Commong keymappings
 -- f = find

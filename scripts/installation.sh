@@ -7,9 +7,9 @@
 #   -y, --yes   don't ask: install everything missing and apply all updates
 #   --check     only report what's missing and what can be updated (exit 1 if anything)
 #   --skip      comma separated steps to skip:
-#               base,zsh,packages,tmux,kitty,vim,link,languages,docker,font,vscode,terminal
+#               base,zsh,packages,tmux,kitty,karabiner,vim,link,languages,docker,font,vscode,terminal
 #
-# See README.md for what to run on a fresh Ubuntu / Windows (WSL) machine.
+# See README.md for what to run on a fresh Ubuntu / Windows (WSL) / macOS machine.
 
 # Exit on error
 set -e
@@ -37,15 +37,18 @@ source "$DOTFILES/scripts/setup/components.sh"
 source "$DOTFILES/scripts/setup/updates.sh"
 source "$DOTFILES/scripts/setup/wsl.sh"
 
-STEPS=(base zsh packages tmux kitty vim link languages docker font vscode terminal)
+STEPS=(base zsh packages tmux kitty karabiner vim link languages docker font vscode terminal)
 # no associative arrays: macOS ships bash 3.2
 step_desc() {
     case "$1" in
-        base) echo "base tools$(gnome_desktop && echo " and GNOME settings")" ;;
+        base)
+            if [ "$machine" == "Mac" ]; then echo "keyboard settings (caps lock -> ctrl, window shortcuts)"
+            else echo "base tools$(gnome_desktop && echo " and GNOME settings")"; fi ;;
         zsh) echo "Zsh, oh-my-zsh and plugins" ;;
         packages) echo "packages (node, python, lazygit, ...)" ;;
         tmux) echo "Tmux" ;;
         kitty) echo "Kitty" ;;
+        karabiner) echo "Karabiner-Elements (Windows-style shortcuts)" ;;
         vim) echo "Neovim" ;;
         link) echo "config links" ;;
         languages) echo "languages (gcc, lua)" ;;
@@ -60,7 +63,7 @@ DECLINED_STEPS=","
 step_enabled() {
     [[ $SKIP_STEPS == *",$1,"* ]] && return 1
     [[ $DECLINED_STEPS == *",$1,"* ]] && return 1
-    [ "$1" == base ] && [ "$machine" != "Linux" ] && return 1
+    [ "$1" == karabiner ] && [ "$machine" != "Mac" ] && return 1
     # Windows Terminal is used on WSL instead of kitty
     if is_wsl; then
         [ "$1" != kitty ]
@@ -76,6 +79,18 @@ install_homebrew(){
         echo "==================================="
         /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
     fi
+    load_brew_env
+    has brew || die "Homebrew is not available after installing it."
+}
+
+# brew isn't in PATH until a new shell has read .zshrc
+load_brew_env() {
+    has brew && return 0
+    local b
+    for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+        [ -x "$b" ] && eval "$("$b" shellenv)" && return 0
+    done
+    return 0
 }
 
 # Check everything the script needs before changing anything, and tell the
@@ -90,8 +105,11 @@ preflight() {
         [ "$(uname -m)" == x86_64 ] || errors+=("Only x86_64 is supported (lazygit, neovim and exa are downloaded as x86_64 builds).")
         has sudo || errors+=("sudo is not installed.")
     fi
+    if [ "$machine" == "Mac" ]; then
+        xcode-select -p >/dev/null 2>&1 || errors+=("The Xcode Command Line Tools are missing. Install them with: xcode-select --install")
+    fi
 
-    if ! timeout 10 bash -c '</dev/tcp/github.com/443' 2>/dev/null; then
+    if ! curl -fsI --max-time 10 https://github.com >/dev/null 2>&1; then
         errors+=("No internet connection (can't reach github.com).")
     fi
 
@@ -205,7 +223,10 @@ verify_install() {
 
     local tools=()
     step_enabled zsh && tools+=(fzf zoxide)
-    step_enabled packages && [ "$machine" == "Linux" ] && tools+=(node npm tree-sitter pyenv python rg delta lazygit exa)
+    if step_enabled packages; then
+        tools+=(node npm tree-sitter pyenv python rg delta lazygit bat)
+        if [ "$machine" == "Mac" ]; then tools+=(eza); else tools+=(exa); fi
+    fi
     step_enabled tmux && tools+=(tmux)
     step_enabled vim && tools+=(nvim)
     step_enabled docker && tools+=(docker)
@@ -237,6 +258,10 @@ next_steps() {
     [ "${DOCKER_GROUP_ADDED:-}" = true ] && steps+=("Log out and back in (WSL: open a new terminal) to use docker without sudo.")
     [ "${WSL_SYSTEMD_ENABLED:-}" = true ] && ! systemd_running &&
         steps+=("Docker needs systemd, which is now turned on: run 'wsl --shutdown' in PowerShell, then reopen Ubuntu.")
+    if [ "$machine" == "Mac" ] && step_enabled kitty; then
+        step_enabled karabiner && steps+=("Open Karabiner-Elements once and allow what macOS asks for (Input Monitoring, driver extension), so the Windows-style shortcuts work.")
+        steps+=("Open kitty (Applications > kitty). Caps lock is now ctrl; check it under System Settings > Keyboard > Keyboard Shortcuts > Modifier Keys if it isn't.")
+    fi
     if is_wsl; then
         step_enabled terminal && steps+=("Restart Windows Terminal to load the font and settings.")
         step_enabled vscode && steps+=("Open projects from WSL with: code <folder>")
@@ -255,8 +280,9 @@ next_steps() {
 
 machine=$(what_os)
 if [ "$machine" == "Mac" ]; then
-    echo "Machine Identifies as Mac"
+    echo "Machine Identified as Mac"
     APT="brew"
+    load_brew_env
 elif [[ "$machine" == "Linux" ]]; then
     echo "Machine Identified as Linux$(is_wsl && echo " (WSL)")"
     APT="sudo DEBIAN_FRONTEND=noninteractive apt-get -y"

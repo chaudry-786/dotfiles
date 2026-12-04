@@ -5,6 +5,9 @@ ZSH="$HOME/.oh-my-zsh"
 ZSH_THEME="powerlevel10k/powerlevel10k"
 EDITOR="nvim"
 ANDROID_HOME="$HOME/Android/Sdk"
+# Homebrew (macOS), before anything that uses brew's tools
+[ -x /opt/homebrew/bin/brew ] && eval "$(/opt/homebrew/bin/brew shellenv)"
+PATH="$HOME/.local/bin:$PATH"
 PATH="$HOME/.npm-global/bin:$PATH"
 PATH="$HOME/.config/emacs/bin:$PATH"
 # share history between sessions
@@ -82,10 +85,10 @@ src() {
 #------------------------------------------------
 # Find Aliases
 #------------------------------------------------
-alias findn='find -name'
+alias findn='find . -name'
 alias findf='find . -type f -name'
 alias findd='find . -type d -name'
-alias findsize='find -size +1M'
+alias findsize='find . -size +1M'
 # find files based on modification time, respect .gitignore
 findmtime() {
     if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -98,7 +101,9 @@ findmtime() {
 #------------------------------------------------
 # Utility Aliases
 #------------------------------------------------
-alias cat="batcat --theme=gruvbox-dark"
+# Ubuntu calls bat "batcat"
+(( $+commands[batcat] )) && BAT=batcat || BAT=bat
+alias cat="$BAT --theme=gruvbox-dark"
 alias c="clear"
 alias e="exit"
 
@@ -121,10 +126,16 @@ v() {
 }
 alias vim="nvim"
 copydir() {
-    echo -n "$PWD" | xclip -selection clipboard
+    if [[ $OSTYPE == darwin* ]]; then
+        echo -n "$PWD" | pbcopy
+    else
+        echo -n "$PWD" | xclip -selection clipboard
+    fi
 }
 # open current dir in file explorer
-if [[ $(grep -i Microsoft /proc/version) ]]; then
+if [[ $OSTYPE == darwin* ]]; then
+    alias exp="open ."
+elif [[ $(grep -i Microsoft /proc/version) ]]; then
     alias exp="explorer.exe ."
 else
     alias exp="xdg-open ."
@@ -178,7 +189,7 @@ search() {
     --bind "start:reload:$RG_PREFIX {q}" \
     --bind "change:reload:sleep 0.1; $RG_PREFIX {q} || true" \
     --delimiter : \
-    --preview "batcat --color=always {1} --highlight-line {2}" \
+    --preview "$BAT --color=always {1} --highlight-line {2}" \
     --preview-window "right,40%,border-bottom,+{2}+3/3,~3" \
     --bind "enter:become($EDITOR_COMMAND)"
 }
@@ -214,13 +225,14 @@ fi
 bindkey "^v" edit-command-line
 
 # ------------------------------------------------
-# Exa | ls alternative
+# Exa | ls alternative (eza, its maintained fork, on macOS)
 # ------------------------------------------------
-alias l.='exa -a | egrep "^\."'
-alias l='exa -F --icons --color=always --group-directories-first'
-alias la='exa -a --icons --color=always --group-directories-first'
-alias ll='exa -alF --icons --color=always --group-directories-first'
-alias ls='exa --icons --color=always --group-directories-first'
+(( $+commands[exa] )) && EXA=exa || EXA=eza
+alias l.="$EXA -a | grep -E '^\.'"
+alias l="$EXA -F --icons --color=always --group-directories-first"
+alias la="$EXA -a --icons --color=always --group-directories-first"
+alias ll="$EXA -alF --icons --color=always --group-directories-first"
+alias ls="$EXA --icons --color=always --group-directories-first"
 lt() {
     # # Check if the first argument is a number
     if [[ $1 =~ ^[0-9]+$ ]]; then
@@ -230,7 +242,7 @@ lt() {
         level=2
         target_path=$1
     fi
-    exa --tree --level="$level" --icons --color=always --group-directories-first $target_path
+    $EXA --tree --level="$level" --icons --color=always --group-directories-first $target_path
 }
 
 
