@@ -1,8 +1,8 @@
 #!/bin/bash
 # Claude Code status line, as rounded capsules (ALIGN below: left or right):
 #
-#   ( 203k) (weekly 9% ↻ 22h) (5h 5% ↻ 2h10m) (󰚩 Opus 5.5) ( 35m   dotfiles   master ● ↑1)
-#    tokens     weekly limit       5-hour limit      model         session, project, git
+#   ( 203k) (weekly 33% 󰈼 40% ↻ 4d) (5h 5% ↻ 2h10m) (󰚩 Opus 5.5) ( 35m   dotfiles   master ● ↑1)
+#    tokens   weekly used, target      5-hour limit      model         session, project, git
 #
 # "Soft tints" design: calm capsules are greyed-down colours (256-colour palette). Tokens, weekly and 5-hour fill
 # dim amber (watch it) or bright red (act now) only when they need action; model, time and git never change colour.
@@ -16,8 +16,10 @@ CTX_HIGH=500000     # red from here: time to /compact
 
 # ---- weekly limit: colour by pace, not by the raw percentage ----------------------
 # Compares % used with % of the week gone. "ahead" = used% - elapsed%.
-PACE_WARN=5         # amber when more than 5 points ahead of an even pace
-PACE_HIGH=15        # red when more than 15 points ahead
+# The elapsed % is shown after the flag as the target: staying on it reaches 100%
+# exactly at the reset.
+PACE_WARN=0         # amber when 1 to 10 points ahead of an even pace
+PACE_HIGH=10        # red when 11 or more points ahead
 PACE_ABS=90         # red anyway from 90% used
 
 # ---- 5-hour limit: plain percentage ------------------------------------------------
@@ -116,8 +118,9 @@ if [ -n "$week" ]; then
     l=0; extra=""
     if [ -n "$week_reset" ] && (( week_reset > now )); then
         left=$(( week_reset - now ))
-        extra=" ↻ $(dh "$left")"
-        ahead=$(( week - (604800 - left) * 100 / 604800 ))   # used% minus % of week gone
+        target=$(( (604800 - left) * 100 / 604800 ))         # % of the week gone
+        ahead=$(( week - target ))
+        extra=" "$'\xf3\xb0\x88\xbc'" ${target}% ↻ $(dh "$left")"   # chequered flag
         if   (( week >= PACE_ABS || ahead > PACE_HIGH )); then l=2
         elif (( ahead > PACE_WARN ));                       then l=1
         fi
@@ -136,7 +139,7 @@ if [ -n "$five" ]; then
 fi
 
 # ---- model (always neutral) ----------------------------------------------------------------
-seg "$tint_model" "$(fg "$tint_ink")"$'\U000f06a9'" ${model}"
+seg "$tint_model" "$(fg "$tint_ink")"$'\xf3\xb0\x9a\xa9'" ${model}"
 
 # ---- session time, project + git (quiet) ----------------------------------------------------
 name=${proj##*/}
