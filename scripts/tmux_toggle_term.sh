@@ -28,7 +28,8 @@ if [ -n "$term" ] && [ "$term" = "$cur" ]; then
     first=
     tmux has -t "=$STASH" 2>/dev/null || first=$(tmux new-session -d -s "$STASH" -P -F '#{window_id}')
     tmux break-pane -d -s "$term" -t "=$STASH:"
-    [ -n "$first" ] && tmux kill-window -t "$first"
+    # "if", not "&&": a non-zero exit makes tmux's run-shell open a "returned 1" page
+    if [ -n "$first" ]; then tmux kill-window -t "$first"; fi
 elif [ -n "$term" ]; then
     if [ "$(tmux display -p -t "$term" '#{window_id}')" = "$win" ]; then
         tmux select-pane -t "$term"
