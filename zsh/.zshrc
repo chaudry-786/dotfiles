@@ -265,3 +265,6 @@ code() {
 if [ "$IN_VSCODE" = "true" ]; then
     echo '\e[5 q'
 fi
+# Claude Code agents get the plain tools; your own terminal keeps eza and bat (13 Dec 2026)
+[[ -n "$CLAUDECODE" ]] && unalias ls l la ll l. cat 2>/dev/null
+
