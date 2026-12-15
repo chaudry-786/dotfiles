@@ -37,6 +37,10 @@
         {
             "id": "User.sendInput.F8A79DCB",
             "keys": "ctrl+enter"
+        },
+        {
+            "id": null,
+            "keys": "ctrl+v"
         }
     ],
     "schemes": [

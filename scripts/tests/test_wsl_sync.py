@@ -83,7 +83,7 @@ class TestTerminalSync(unittest.TestCase):
         },
         "schemes": [{"name": "Gruvbox Dark", "background": "#000000"}, {"name": "Campbell"}],
         "actions": [{"command": "paste", "id": "User.paste"}],
-        "keybindings": [{"id": "User.paste", "keys": "ctrl+v"}, {"id": "Terminal.Old", "keys": "shift+enter"}],
+        "keybindings": [{"id": "User.paste", "keys": "ctrl+alt+v"}, {"id": "Terminal.PasteFromClipboard", "keys": "ctrl+v"}, {"id": "Terminal.Old", "keys": "shift+enter"}],
     }
 
     def test_merge_keeps_existing(self):
@@ -102,7 +102,9 @@ class TestTerminalSync(unittest.TestCase):
         self.assertEqual(schemes["Gruvbox Dark"]["background"], "#282828")
 
         keys = {kb["keys"]: kb["id"] for kb in merged["keybindings"]}
-        self.assertEqual(keys["ctrl+v"], "User.paste")
+        self.assertEqual(keys["ctrl+alt+v"], "User.paste")
+        # unbound, so zsh and Neovim get it
+        self.assertIsNone(keys["ctrl+v"])
         self.assertTrue(keys["shift+enter"].startswith("User.sendInput"))
         self.assertEqual(len([kb for kb in merged["keybindings"] if kb["keys"] == "shift+enter"]), 1)
         # merging twice changes nothing
