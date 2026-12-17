@@ -3,7 +3,7 @@
 #------------------------------------------------
 ZSH="$HOME/.oh-my-zsh"
 ZSH_THEME="powerlevel10k/powerlevel10k"
-EDITOR="nvim"
+export EDITOR="nvim"
 ANDROID_HOME="$HOME/Android/Sdk"
 # Homebrew (macOS), before anything that uses brew's tools
 [ -x /opt/homebrew/bin/brew ] && eval "$(/opt/homebrew/bin/brew shellenv)"
@@ -265,6 +265,14 @@ code() {
 if [ "$IN_VSCODE" = "true" ]; then
     echo '\e[5 q'
 fi
+# Claude Code in tmux: ctrl+g (prompt) and ctrl+o, v (conversation) open neovim in a pane below
+claude() {
+    if [ -n "$TMUX" ]; then
+        VISUAL="$HOME/dotfiles/scripts/claude-editor/code" command claude "$@"
+    else
+        command claude "$@"
+    fi
+}
 # Claude Code agents get the plain tools; your own terminal keeps eza and bat (13 Dec 2026)
 [[ -n "$CLAUDECODE" ]] && unalias ls l la ll l. cat 2>/dev/null
 

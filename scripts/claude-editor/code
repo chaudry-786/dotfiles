@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Claude Code's editor: opens neovim in a tmux pane below it.
+# It's called "code" because Claude Code only keeps its own screen visible for editors that
+# open their own window, which it recognises by name. It's then called like VS Code's:
+#   code -g <file>:<line>
+file="${!#}"
+line=1
+if [[ ! -e "$file" && "$file" =~ ^(.+):([0-9]+)$ ]]; then
+    file="${BASH_REMATCH[1]}"
+    line="${BASH_REMATCH[2]}"
+fi
+[ -n "$TMUX" ] || exec nvim "+$line" "$file"
+
+# The conversation (ctrl+o, v) is only a copy: don't wait for it, so Claude Code stays usable
+# above. Keep our own copy, in case the original is removed.
+wait=true
+# the prompt: g:claude_prompt leaves out the status line, and ctrl+g again saves it and goes back to Claude Code
+nvim_args=(--cmd "let g:claude_prompt = 1" -c "lua vim.keymap.set({ 'n', 'i', 'x', 's' }, '<C-g>', '<Cmd>wqa<CR>', { desc = 'Save and go back to Claude Code' })")
+# 4 lines of text, more if the prompt is already longer, plus neovim's command line
+lines=$(grep -c '' "$file")
+half=$(($(tmux display-message -p -t "$TMUX_PANE" '#{pane_height}') / 2))
+height=$(((lines > 4 ? lines : 4) + 1))
+[ "$height" -le "$half" ] || height=$half
+if [[ "$file" == */cc-transcript-* ]]; then
+    wait=false
+    height=$half
+    nvim_args=()
+    copy="$(mktemp -d)/conversation.txt"
+    cp "$file" "$copy" && file="$copy"
+fi
+
+pane=$(tmux split-window -v -l "$height" -t "$TMUX_PANE" -c "$PWD" -P -F '#{pane_id}' \
+    "$(command -v nvim)" "+$line" "${nvim_args[@]}" "$file") || exit 1
+[ "$wait" = true ] || exit 0
+
+# Make neovim look like part of Claude Code's input box: keep Claude Code's background as it
+# is when active, and blend the border into it
+background=$(tmux show-options -gwv window-active-style)
+window=$(tmux display-message -p -t "$pane" '#{window_id}')
+restore_look() {
+    tmux set-option -up -t "$TMUX_PANE" window-style
+    for option in pane-border-lines pane-border-style pane-active-border-style; do
+        tmux set-option -uw -t "$window" "$option"
+    done
+} 2>/dev/null
+trap restore_look EXIT
+trap 'exit 1' HUP INT TERM
+
+tmux set-option -p -t "$TMUX_PANE" window-style "$background"
+# with more panes the border stays: they share the setting and would lose theirs too
+if [ "$(tmux display-message -p -t "$pane" '#{window_panes}')" = 2 ]; then
+    tmux set-option -w -t "$window" pane-border-lines spaces
+    tmux set-option -w -t "$window" pane-border-style "$background"
+    tmux set-option -w -t "$window" pane-active-border-style "$background"
+fi
+
+# also ends when the pane is killed
+while tmux list-panes -a -F '#{pane_id}' | grep -qxF "$pane"; do sleep 0.1; done

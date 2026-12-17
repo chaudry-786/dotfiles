@@ -22,6 +22,8 @@ end
 vim.opt.rtp:prepend(lazypath)
 
 local vscode = vim.g.vscode
+-- opened by Claude Code to edit the prompt (scripts/claude-editor/code)
+local claude_prompt = vim.g.claude_prompt
 require("lazy").setup({
     ----------------------------------------
     -- UI
@@ -56,7 +58,7 @@ require("lazy").setup({
         config = function()
             require("plug-config/lualine")
         end,
-        cond = not vscode
+        cond = not vscode and not claude_prompt
     },
 
     -- Indent guide
