@@ -125,10 +125,12 @@ check_vim_updates() {
     if [ -d ~/nvim_extracted ] && has nvim; then
         local cur latest
         cur=$(nvim --version | head -1 | awk '{print $2}')
-        latest=$(curl -fsSL https://api.github.com/repos/neovim/neovim/releases/tags/nightly 2>/dev/null \
-            | grep -oE 'NVIM v[0-9][^ \\"]*' | head -1 | awk '{print $2}')
-        if [ -n "$latest" ] && [ "$cur" != "$latest" ]; then
-            add_update "neovim nightly" "$cur" "$latest" install_nvim
+        latest=$(gh_latest_tag neovim/neovim)
+        # any difference, not just older: moves a nightly build (v0.13.0-dev-...) to stable too
+        if [ -z "$latest" ]; then
+            warn "Could not check latest version of neovim"
+        elif [ "$cur" != "$latest" ]; then
+            add_update "neovim" "${cur#v}" "${latest#v}" install_nvim
         fi
     fi
     if [ -x ~/vim_venv/bin/python ]; then

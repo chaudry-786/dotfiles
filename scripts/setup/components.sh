@@ -7,7 +7,7 @@
 LINUX_APT_PACKAGES=(curl git bat xclip g++ gawk build-essential unzip ripgrep git-delta fontconfig python3-venv)
 PYENV_BUILD_DEPS=(build-essential libbz2-dev libffi-dev liblzma-dev libncurses-dev libreadline-dev libsqlite3-dev
     libssl-dev libxml2-dev libxmlsec1-dev llvm make tk-dev wget xz-utils zlib1g-dev)
-# node (nvm), python (pyenv) and neovim (nightly) are installed the same way as on Linux
+# node (nvm), python (pyenv) and neovim (stable) are installed the same way as on Linux
 MAC_BREW_PACKAGES=(curl git wget jq bat ripgrep git-delta lazygit eza tmux ncurses)
 # what pyenv needs to build python on macOS
 MAC_PYENV_BUILD_DEPS=(openssl readline sqlite3 xz zlib tcl-tk@8 pkgconf)
@@ -451,7 +451,7 @@ install_nvim_plugins() {
 }
 
 install_nvim() {
-    # nightly release neovim
+    # latest stable release of neovim
     local tmp build
     if [ "$machine" == "Mac" ]; then
         build="nvim-macos-$(uname -m)"   # arm64 or x86_64
@@ -459,7 +459,7 @@ install_nvim() {
         build=nvim-linux-x86_64
     fi
     tmp=$(mktemp -d)
-    curl -fL -o "$tmp/nvim.tar.gz" "https://github.com/neovim/neovim/releases/download/nightly/$build.tar.gz"
+    curl -fL -o "$tmp/nvim.tar.gz" "https://github.com/neovim/neovim/releases/download/stable/$build.tar.gz"
     rm -rf "$HOME/nvim_extracted"
     mkdir "$HOME/nvim_extracted"
     tar xzf "$tmp/nvim.tar.gz" -C "$HOME/nvim_extracted"

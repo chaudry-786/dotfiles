@@ -90,7 +90,7 @@ then open Karabiner-Elements and allow what it asks for (Input Monitoring).
 
 **5. Log out and back in once** (apps load the window shortcuts when they start), then open **kitty**.
 
-On macOS the same tools are installed as on Ubuntu (neovim nightly, nvm, pyenv, fzf, ...), with brew for
+On macOS the same tools are installed as on Ubuntu (neovim, nvm, pyenv, fzf, ...), with brew for
 the rest (lazygit, eza instead of exa, kitty, VS Code). Docker is not set up on macOS.
 
 ## macOS keys
@@ -191,7 +191,7 @@ Re-running it is safe: anything already installed is skipped.
 | `packages` | ripgrep, bat, git-delta, lazygit, exa, xclip; node LTS (nvm) + tree-sitter-cli; python 3.11.5 (pyenv) | same |
 | `tmux` | tmux + plugins (tpm, tmux-cpu, tmux-yank) | same |
 | `kitty` | kitty terminal with config | — (Windows Terminal is used) |
-| `vim` | neovim nightly, its plugins (versions from `nvim/lazy-lock.json`), python venv `~/vim_venv` | same |
+| `vim` | neovim (latest stable), its plugins (versions from `nvim/lazy-lock.json`), python venv `~/vim_venv` | same |
 | `link` | links `.gitconfig`, `.gitignore`, `.clang-format` | same |
 | `languages` | gcc/make (build-essential), lua 5.3 | same |
 | `docker` | Docker Engine + compose (Docker's apt repo), your user in the `docker` group | same, inside WSL (turns on systemd if needed). Skipped if Docker Desktop's WSL integration already provides `docker` |
@@ -227,7 +227,7 @@ It covers:
 - the zsh, tmux and pyenv plugins
 - nvm, node and npm packages
 - lazygit and zoxide
-- neovim nightly
+- neovim (latest stable)
 - kitty
 - the font
 - the vim venv
