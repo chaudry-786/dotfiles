@@ -32,8 +32,11 @@ set.statuscolumn = "%!v:lua.get_status_column_content()"
 local function set_background_color(highlight_groups, bg_color)
     bg_color = bg_color or "#1f1d2e"
     for _, group in ipairs(highlight_groups) do
-        local foreground = string.format("%06x", vim.api.nvim_get_hl_by_name(group, true).foreground)
-        vim.cmd('highlight ' .. group .. ' guibg=' .. bg_color .. " guifg=#" .. foreground)
+        -- empty if the group doesn't exist (yet), e.g. CoC's before it has started
+        local foreground = vim.api.nvim_get_hl(0, { name = group, link = false }).fg
+        if foreground then
+            vim.cmd(("highlight %s guibg=%s guifg=#%06x"):format(group, bg_color, foreground))
+        end
     end
 end
 

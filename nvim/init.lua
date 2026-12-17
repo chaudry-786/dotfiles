@@ -9,7 +9,7 @@ require("autocmds")
 
 -- Plugin manager
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
-if not vim.loop.fs_stat(lazypath) then
+if not vim.uv.fs_stat(lazypath) then
     vim.fn.system({
         "git",
         "clone",
@@ -131,8 +131,16 @@ require("lazy").setup({
         "williamboman/mason.nvim",
         config = function()
             require("mason").setup()
+            -- mason has no ensure_installed option, so install what's missing here
+            local registry = require("mason-registry")
+            -- the receipt is written last: is_installed() is also true for an install that was cut short
+            if not vim.uv.fs_stat(vim.fn.stdpath("data") .. "/mason/packages/debugpy/mason-receipt.json") then
+                registry.refresh(function()
+                    local ok, debugpy = pcall(registry.get_package, "debugpy")
+                    if ok then debugpy:install() end
+                end)
+            end
         end,
-        opts = { ensure_installed = { "debugpy" } },
         cond = not vscode
     },
 
@@ -224,8 +232,10 @@ require("lazy").setup({
     -- Syntax tree plugin
     {
         "nvim-treesitter/nvim-treesitter",
+        branch = "main",
+        lazy = false,
         build = ":TSUpdate",
-        dependencies = "nvim-treesitter/nvim-treesitter-textobjects",
+        dependencies = { "nvim-treesitter/nvim-treesitter-textobjects", branch = "main" },
         config = function()
             require("plug-config/treeSitter")
         end
