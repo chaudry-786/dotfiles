@@ -37,6 +37,18 @@
       "args": { "text": "\u001b\r" },
       "when": "terminalFocus"
     },
+    {
+        "key": "ctrl+v",
+        "command": "workbench.action.terminal.paste",
+        "when": "terminalFocus"
+    },
+    // terminals send plain ctrl+g for this by default; zsh searches with it
+    {
+        "key": "ctrl+shift+g",
+        "command": "workbench.action.terminal.sendSequence",
+        "args": { "text": "\u001b[103;6u" },
+        "when": "terminalFocus"
+    },
     // Redo
     {
         "command": "vscode-neovim.send",
@@ -349,11 +361,6 @@
         "key": "ctrl+f",
         "command": "-actions.find",
         "when": "editorFocus || editorIsOpen"
-    },
-    {
-        "key": "ctrl+v",
-        "command": "-workbench.action.terminal.paste",
-        "when": "terminalFocus && terminalHasBeenCreated || terminalFocus && terminalProcessSupported"
     },
     {
         "key": "ctrl+enter",

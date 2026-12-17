@@ -23,6 +23,10 @@
         {
             "command": { "action": "sendInput", "input": "\u001b[13;5u" },
             "id": "User.sendInput.F8A79DCB"
+        },
+        {
+            "command": { "action": "sendInput", "input": "\u001b[103;6u" },
+            "id": "User.sendInput.CtrlShiftG"
         }
     ],
     "keybindings": [
@@ -39,8 +43,12 @@
             "keys": "ctrl+enter"
         },
         {
-            "id": null,
+            "id": "Terminal.PasteFromClipboard",
             "keys": "ctrl+v"
+        },
+        {
+            "id": "User.sendInput.CtrlShiftG",
+            "keys": "ctrl+shift+g"
         }
     ],
     "schemes": [

@@ -193,9 +193,9 @@ search() {
     --preview-window "right,40%,border-bottom,+{2}+3/3,~3" \
     --bind "enter:become($EDITOR_COMMAND)"
 }
-# Define widget and bind CTRL-G to it
+# Define widget and bind CTRL-SHIFT-G to it (the terminals send this code for it)
 zle -N search search
-bindkey "^g" search
+bindkey "^[[103;6u" search
 
 #------------------------------------------------
 # Node version manager (NVM)
@@ -222,7 +222,7 @@ fi
 # ------------------------------------------------
 # Edit terminal command in NeoVim
 # ------------------------------------------------
-bindkey "^v" edit-command-line
+bindkey "^g" edit-command-line
 
 # ------------------------------------------------
 # Exa | ls alternative (eza, its maintained fork, on macOS)
