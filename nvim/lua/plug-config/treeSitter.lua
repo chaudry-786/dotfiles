@@ -48,12 +48,32 @@ require("nvim-treesitter-textobjects").setup({
 local select = require("nvim-treesitter-textobjects.select")
 local move = require("nvim-treesitter-textobjects.move")
 
-for key, object in pairs({ f = "function", l = "loop", i = "conditional" }) do
-    local outer, inner = "@" .. object .. ".outer", "@" .. object .. ".inner"
+local function set_textobject_keymaps(buf)
+    local function keymap(modes, lhs, rhs, desc)
+        vim.keymap.set(modes, lhs, rhs, { buffer = buf, silent = true, desc = desc })
+    end
 
-    map({ "x", "o" }, "a" .. key, function() select.select_textobject(outer, "textobjects") end, "Around " .. object)
-    map({ "x", "o" }, "i" .. key, function() select.select_textobject(inner, "textobjects") end, "Inside " .. object)
-    map({ "n", "x", "o" }, "]" .. key, function() move.goto_next_start(outer, "textobjects") end, "Next " .. object)
-    map({ "n", "x", "o" }, "[" .. key, function() move.goto_previous_start(outer, "textobjects") end,
-        "Previous " .. object)
+    for key, object in pairs({ f = "function", l = "loop", i = "conditional" }) do
+        local outer, inner = "@" .. object .. ".outer", "@" .. object .. ".inner"
+
+        keymap({ "x", "o" }, "a" .. key, function() select.select_textobject(outer, "textobjects") end,
+            "Around " .. object)
+        keymap({ "x", "o" }, "i" .. key, function() select.select_textobject(inner, "textobjects") end,
+            "Inside " .. object)
+        keymap({ "n", "x", "o" }, "]" .. key, function() move.goto_next_start(outer, "textobjects") end,
+            "Next " .. object)
+        keymap({ "n", "x", "o" }, "[" .. key, function() move.goto_previous_start(outer, "textobjects") end,
+            "Previous " .. object)
+    end
 end
+
+-- Per buffer, so they always win over the global al/il of mini.ai ("last" textobject)
+vim.api.nvim_create_autocmd("FileType", {
+    group = "CustomAutoCmds",
+    pattern = "*",
+    callback = function(args)
+        local lang = vim.treesitter.language.get_lang(args.match)
+        local ok, query = pcall(vim.treesitter.query.get, lang or args.match, "textobjects")
+        if ok and query then set_textobject_keymaps(args.buf) end
+    end
+})
