@@ -65,7 +65,10 @@ vim.cmd([[map L $]])
 vim.cmd([[map H 0]])
 e_map("t", "<Esc>", [[<C-\><C-n>]], "Exit terminal mode")
 e_map("n", "<leader>y", ":%y+<CR>", "Copy the whole buffer")
-e_map("n", "<esc>", "<Cmd>noh<return><esc>", "Escape: Also clears highlighting")
+-- the namespace holds the built-in multicursors, gQ brings them back
+e_map("n", "<esc>",
+    '<Cmd>noh<Bar>call nvim_buf_clear_namespace(0, nvim_create_namespace("nvim.multicursor"), 0, -1)<return><esc>',
+    "Escape: Also clears highlighting and extra cursors")
 if not vim.g.vscode then
     map("n", "<leader>tc", [[:lua ToggleConceallevel()<CR>]], "Toggle conceal level")
     map("n", "<leader>?", ":! tmux neww ~/dotfiles/scripts/chtfzf.sh -t <CR>", "Fuzzy help for anything")

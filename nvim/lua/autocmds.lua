@@ -19,7 +19,7 @@ vim.api.nvim_create_autocmd("TextYankPost",
         callback = function()
             -- briefly cancel highlight by CoC
             vim.cmd("doautocmd CursorMovedI")
-            vim.hl.on_yank({ timeout = 300, higroup = "YankHighlight" })
+            vim.hl.hl_op({ timeout = 300, higroup = "YankHighlight" })
         end
     })
 
