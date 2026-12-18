@@ -1,8 +1,8 @@
 #!/bin/bash
 # Claude Code status line, as rounded capsules (ALIGN below: left or right):
 #
-#   ( 203k) (weekly 33% 󰈼 40% ↻ 4d) (5h 5% ↻ 2h10m) (󰚩 Opus 5.5) ( 35m   dotfiles   master ● ↑1)
-#    tokens   weekly used, target      5-hour limit      model         session, project, git
+#   ( 203k) (weekly 33% 󰈼 40% ↻ 4d) (─●┃────) (5h 5% ↻ 2h10m) (󰚩 Opus 5.5) ( 35m   dotfiles   master ● ↑1)
+#    tokens   weekly used, target      pace      5-hour limit      model         session, project, git
 #
 # "Soft tints" design: calm capsules are greyed-down colours (256-colour palette). Tokens, weekly and 5-hour fill
 # dim amber (watch it) or bright red (act now) only when they need action; model, time and git never change colour.
@@ -14,13 +14,16 @@ ALIGN=right         # left or right
 CTX_WARN=300000     # amber from here
 CTX_HIGH=500000     # red from here: time to /compact
 
-# ---- weekly limit: colour by pace, not by the raw percentage ----------------------
-# Compares % used with % of the week gone. "ahead" = used% - elapsed%.
-# The elapsed % is shown after the flag as the target: staying on it reaches 100%
+# ---- weekly limit ----------------------------------------------------------------
+# The target after the flag is the % of the week gone: staying on it reaches 100%
 # exactly at the reset.
-PACE_WARN=0         # amber when 1 to 10 points ahead of an even pace
-PACE_HIGH=10        # red when 11 or more points ahead
-PACE_ABS=90         # red anyway from 90% used
+# The pace capsule's needle (●) shows how far off the target (┃) you are, left = under,
+# right = over. It measures the pace you can still afford: (100 - used) / (100 - target).
+# 1.0 is an even pace; 0.5 means halving your use from now on. So the same gap counts
+# for more late in the week, when there's less time left to make it up.
+PACE_WARN=0.9       # amber below this: slow down a little
+PACE_HIGH=0.75      # red below this: slow down a lot
+PACE_FULL=0.6       # needle at the end of the scale (and 1/0.6 = 1.67 at the other end)
 
 # ---- 5-hour limit: plain percentage ------------------------------------------------
 FIVE_WARN=50        # amber from here
@@ -113,20 +116,30 @@ else                            l=2
 fi
 alert "$l" "" $''" $(kfmt "$ctx")" "" "$tint_tok"
 
-# ---- weekly limit, coloured by pace ----------------------------------------------------------
+# ---- weekly limit, and the pace needle ------------------------------------------------------
 if [ -n "$week" ]; then
-    l=0; extra=""
+    extra=""; gauge=""
     if [ -n "$week_reset" ] && (( week_reset > now )); then
         left=$(( week_reset - now ))
         target=$(( (604800 - left) * 100 / 604800 ))         # % of the week gone
-        ahead=$(( week - target ))
         extra=" "$'\xf3\xb0\x88\xbc'" ${target}% ↻ $(dh "$left")"   # chequered flag
-        if   (( week >= PACE_ABS || ahead > PACE_HIGH )); then l=2
-        elif (( ahead > PACE_WARN ));                       then l=1
-        fi
-    elif (( week >= PACE_ABS )); then l=2
+        # needle position -3..3 (0 = on target) and colour level, from the affordable pace
+        read -r pos gl < <(awk -v u="$week" -v t="$target" -v w="$PACE_WARN" -v h="$PACE_HIGH" -v f="$PACE_FULL" 'BEGIN {
+            r = (100 - u) / (100 - t)
+            if (r < 0.01) r = 0.01
+            p = log(r) / log(f) * 3                            # r < 1 (over) -> right
+            p = (p < 0) ? int(p - 0.5) : int(p + 0.5)
+            if (p > 3) p = 3; if (p < -3) p = -3
+            print p, (r < h) ? 2 : (r < w) ? 1 : 0 }')
+        for i in -3 -2 -1 0 1 2 3; do
+            if   (( i == pos )); then gauge+="●"
+            elif (( i == 0 ));   then gauge+="┃"
+            else                      gauge+="─"
+            fi
+        done
     fi
-    alert "$l" "weekly " "${week}%" "$extra" "$tint_week"
+    alert 0 "weekly " "${week}%" "$extra" "$tint_week"   # always calm: the needle warns
+    [ -n "$gauge" ] && alert "$gl" "" "$gauge" "" "$tint_week"
 fi
 
 # ---- 5-hour limit ---------------------------------------------------------------------------
