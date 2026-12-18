@@ -122,8 +122,8 @@ Short version, with the MacBook and Keychron bottom-left keys and how to turn it
 | Those keys don't print `1;16A` in kitty when unused | `discard_event` lines in `kitty/macos.conf` | remove the lines |
 | Dock hides automatically | `defaults write com.apple.dock autohide -bool true` | System Settings > Desktop & Dock |
 | British – PC keyboard layout | System Settings > Keyboard > Input Sources (manual, not in the installer) | add **British** back |
-| kitty: title bar, font size 16, option as alt, quit with last window | `kitty/macos.conf` (`kitty/linux.conf` holds Linux-only settings) | edit the file |
-| Claude Code status line and hook scripts | `~/.claude/statusline.sh`, `~/.claude/hooks/tmux-alert.sh` link to `claude/` | delete the links |
+| kitty: title bar, font size 18.5, text drawn like on Linux (no extra contrast), option as alt, quit with last window | `kitty/macos.conf` (`kitty/linux.conf` holds Linux-only settings) | edit the file |
+| Claude Code status line (every OS) | `~/.claude/statusline.sh` and `~/.claude/hooks/tmux-alert.sh` link to `claude/`; step `link` adds the `statusLine` entry to `~/.claude/settings.json` if missing (the rest of that file stays personal) | remove the `statusLine` entry, delete the links |
 
 The installer applies all of these except the keyboard layout and the Karabiner permissions (step 3 above).
 The installer step names: `base` (caps lock, window shortcuts, Dock), `karabiner`, `kitty`, `link` (Claude scripts).

@@ -495,7 +495,29 @@ relink_vim() {
 #------------------------------------------------
 # link
 #------------------------------------------------
-missing_link() { :; }
+missing_link() {
+    claude_statusline_set || echo "Claude Code status line in ~/.claude/settings.json"
+}
+
+# The status line entry in ~/.claude/settings.json. The file itself stays personal
+# (not in this repo): only this one entry is added, everything else is kept.
+claude_statusline_set() {
+    python3 -I -c 'import json,os,sys; s=json.load(open(os.path.expanduser("~/.claude/settings.json"))); sys.exit(0 if "statusLine" in s else 1)' 2>/dev/null
+}
+
+set_claude_statusline() {
+    claude_statusline_set && return 0
+    mkdir -p ~/.claude
+    python3 -I - <<'PYEOF' || warn "Could not add the status line to ~/.claude/settings.json (is it valid JSON?)"
+import json, os
+p = os.path.expanduser("~/.claude/settings.json")
+s = json.load(open(p)) if os.path.exists(p) else {}
+s.setdefault("statusLine", {"type": "command", "command": "~/.claude/statusline.sh"})
+with open(p, "w") as f:
+    json.dump(s, f, indent=2)
+    f.write("\n")
+PYEOF
+}
 
 install_link() { relink_link; }
 
@@ -517,6 +539,7 @@ relink_link() {
     mkdir -p ~/.claude/hooks
     ln -sf "$DOTFILES/claude/statusline.sh" ~/.claude/statusline.sh
     ln -sf "$DOTFILES/claude/hooks/tmux-alert.sh" ~/.claude/hooks/tmux-alert.sh
+    set_claude_statusline
 }
 
 #------------------------------------------------
